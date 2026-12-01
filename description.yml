@@ -1,7 +1,7 @@
 extension:
   name: miniplot
   description: SQL-driven interactive charts, narrative HTML reports, and optional native PNG/PDF export
-  version: 0.0.6
+  version: 0.1.0
   language: C++
   build: cmake
   license: MIT
@@ -65,3 +65,6 @@ docs:
     The source repository includes host-side Python classes for time-bin reduction, gap-
     separated time series and fixed-boundary histogram counts. The Python module is
     distributed as source and works with a host-provisioned DuckDB connection.
+
+    Analytical charts from SQL is available directly after LOAD.
+    [SQL reference and examples](https://github.com/nkwork9999/miniplot/blob/main/docs/analytical_charts.md).

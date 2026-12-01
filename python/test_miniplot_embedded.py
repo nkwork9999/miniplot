@@ -82,3 +82,23 @@ class ChartTests(unittest.TestCase):
         with self.assertRaises(KeyError):
             builder.bucketed_series("counts", ("hidden",), self.start, self.start + timedelta(days=1),
                                     size=BucketSize.HOUR)
+
+    def test_empty_calendar_buckets_keep_series_order_and_half_open_bounds(self):
+        self.db.execute("""
+            CREATE TABLE readings(id INTEGER, t TIMESTAMP, a DOUBLE, b DOUBLE);
+            INSERT INTO readings VALUES (1, '2024-02-01', 0, NULL), (2, '2024-02-29', 4, NULL),
+                (3, '2024-04-01', 99, 99), (4, '2023-12-31', 99, 99);
+        """)
+        builder = ChartBuilder(self.db, {"r": TimeSeriesDataset("readings", "t", "id", {"a": "a", "b": "b"})})
+        start, end = datetime(2023, 12, 31, 12), datetime(2024, 4, 1)
+        dense = builder.bucketed_series("r", ("b", "a"), start, end, size=BucketSize.MONTH, include_empty=True)
+        months = [datetime(2023, 12, 1), datetime(2024, 1, 1), datetime(2024, 2, 1), datetime(2024, 3, 1)]
+        self.assertEqual([(r.bucket, r.series_id) for r in dense], [(m, s) for m in months for s in ("b", "a")])
+        self.assertEqual([(r.mean, r.observations) for r in dense],
+                         [(None, 0)] * 4 + [(None, 0), (2, 2)] + [(None, 0)] * 2)
+        self.assertEqual(builder.bucketed_series("r", ("b", "a"), start, end, size=BucketSize.MONTH), dense[4:6])
+        self.db.execute("DELETE FROM readings")
+        # The selection is entirely inside one bucket of an empty table.
+        rows = builder.bucketed_series("r", ("a",), datetime(2024, 2, 29, 10, 15),
+                                       datetime(2024, 2, 29, 10, 20), size=BucketSize.HOUR, include_empty=True)
+        self.assertEqual([(r.bucket, r.mean, r.observations) for r in rows], [(datetime(2024, 2, 29, 10), None, 0)])
