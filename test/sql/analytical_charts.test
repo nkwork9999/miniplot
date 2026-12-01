@@ -1,0 +1,155 @@
+# name: test/sql/analytical_charts.test
+# description: Analytical charts from SQL
+# group: [sql]
+
+require miniplot
+
+statement ok
+CREATE TEMP MACRO mp_has(p_html, p_fragment) AS contains(
+    regexp_replace(regexp_extract(p_html, 'id="miniplot-report">(.*?)</script>', 1),
+                   '([0-9]+)\.0+([,\]}])', '\1\2', 'g'), p_fragment);
+
+# mp_plot_html
+query I
+SELECT (mp_has(mp_plot_html([{'type':'bar','x':['α'],'y':[3]}], {'showlegend':false}, 'A < B'), '"x":["α"]') AND mp_has(mp_plot_html([{'type':'bar','x':['α'],'y':[3]}], {'showlegend':false}, 'A < B'), '"showlegend":false') AND contains(mp_plot_html([{'type':'bar','x':['α'],'y':[3]}], {'showlegend':false}, 'A < B'), 'A &lt; B'))::INTEGER;
+----
+1
+
+# mp_waterfall_html
+query I
+SELECT (mp_has(mp_waterfall_html(['Opening','Refund'], [20,-4], 'Balance'), '"type":"waterfall"') AND mp_has(mp_waterfall_html(['Opening','Refund'], [20,-4], 'Balance'), '"y":[20,-4]'))::INTEGER;
+----
+1
+
+# mp_funnel_html
+query I
+SELECT (mp_has(mp_funnel_html(['Visit','Buy'], [100,30], 'Conversion'), '"type":"funnel"') AND mp_has(mp_funnel_html(['Visit','Buy'], [100,30], 'Conversion'), '"x":[100,30]'))::INTEGER;
+----
+1
+
+# mp_bullet_html
+query I
+SELECT (mp_has(mp_bullet_html(67, 80, 100, 'Target'), '"value":80') AND mp_has(mp_bullet_html(67, 80, 100, 'Target'), '"range":[0,100]'))::INTEGER;
+----
+1
+
+# mp_pareto_html
+query I
+SELECT (mp_has(mp_pareto_html(['A','B','A'], [1,1,2], 'Defects'), '"y":[3,1]') AND mp_has(mp_pareto_html(['A','B','A'], [1,1,2], 'Defects'), '"y":[75,100]'))::INTEGER;
+----
+1
+
+# mp_ecdf_html
+query I
+SELECT (mp_has(mp_ecdf_html([1,1,3,5], 'Distribution'), '"y":[0,0.5,0.75,1]') AND mp_has(mp_ecdf_html([1,1,3,5], 'Distribution'), '"x":[1,1,3,5]'))::INTEGER;
+----
+1
+
+# mp_bland_altman_html
+query I
+SELECT (mp_has(mp_bland_altman_html([10,14], [8,12], 'Agreement'), '"x":[9,13]') AND mp_has(mp_bland_altman_html([10,14], [8,12], 'Agreement'), '"y":[2,2]') AND mp_has(mp_bland_altman_html([10,14], [8,12], 'Agreement'), '"name":"Upper limit"'))::INTEGER;
+----
+1
+
+# mp_qq_html
+query I
+SELECT (mp_has(mp_qq_html([4,1], [40,10,30,20], 'Q-Q'), '"x":[1,4]') AND mp_has(mp_qq_html([4,1], [40,10,30,20], 'Q-Q'), '"y":[10,30]'))::INTEGER;
+----
+1
+
+# mp_lorenz_html
+query I
+SELECT (mp_has(mp_lorenz_html([0,1,3], 'Concentration'), '"y":[0,0,0.25,1]') AND mp_has(mp_lorenz_html([0,1,3], 'Concentration'), '"name":"Equality"'))::INTEGER;
+----
+1
+
+# mp_lollipop_html
+query I
+SELECT (mp_has(mp_lollipop_html(['A','B'], [-2,4], 'Values'), '"y":[0,-2,null,0,4,null]') AND mp_has(mp_lollipop_html(['A','B'], [-2,4], 'Values'), '"mode":"markers"'))::INTEGER;
+----
+1
+
+# mp_bump_html
+query I
+SELECT (mp_has(mp_bump_html(['W1','W1','W2','W2'], ['A','B','A','B'], [2,1,1,3], 'Rank'), '"y":[1,2]') AND mp_has(mp_bump_html(['W1','W1','W2','W2'], ['A','B','A','B'], [2,1,1,3], 'Rank'), '"y":[2,1]') AND mp_has(mp_bump_html(['W1','W1','W2','W2'], ['A','B','A','B'], [2,1,1,3], 'Rank'), '"autorange":"reversed"'))::INTEGER;
+----
+1
+
+# mp_pyramid_html
+query I
+SELECT (mp_has(mp_pyramid_html(['0–9','10–19'], [5,7], [6,4], 'Population'), '"x":[-5,-7]') AND mp_has(mp_pyramid_html(['0–9','10–19'], [5,7], [6,4], 'Population'), '"customdata":[5,7]') AND mp_has(mp_pyramid_html(['0–9','10–19'], [5,7], [6,4], 'Population'), '"x":[6,4]'))::INTEGER;
+----
+1
+
+# mp_gantt_html
+query I
+SELECT (mp_has(mp_gantt_html(['Design','Build'], [DATE '2026-01-01',DATE '2026-01-02'], [DATE '2026-01-03',DATE '2026-01-04'], 'Plan'), '"x":[172800000,172800000]') AND mp_has(mp_gantt_html(['Design','Build'], [DATE '2026-01-01',DATE '2026-01-02'], [DATE '2026-01-03',DATE '2026-01-04'], 'Plan'), '"type":"date"'))::INTEGER;
+----
+1
+
+# mp_missingness_html
+query I
+SELECT (mp_has(mp_missingness_html(['Mon','Tue','Wed'], ['ok',NULL,'ok'], 'Availability'), '"z":[[0,1,0]]') AND mp_has(mp_missingness_html(['Mon','Tue','Wed'], ['ok',NULL,'ok'], 'Availability'), '"ticktext":["Present","Missing"]'))::INTEGER;
+----
+1
+
+# mp_residuals_html
+query I
+SELECT (mp_has(mp_residuals_html([2,4,7], [3,3,7], 'Model errors'), '"y":[1,-1,0]') AND mp_has(mp_residuals_html([2,4,7], [3,3,7], 'Model errors'), '"x":[2,7]'))::INTEGER;
+----
+1
+
+# mp_rolling_band_html
+query I
+SELECT (mp_has(mp_rolling_band_html([1,2,3], [5,1,3], 2, 'Trend'), '"y":[5,1,1]') AND mp_has(mp_rolling_band_html([1,2,3], [5,1,3], 2, 'Trend'), '"y":[5,5,3]') AND mp_has(mp_rolling_band_html([1,2,3], [5,1,3], 2, 'Trend'), '"y":[5,3,2]'))::INTEGER;
+----
+1
+
+# mp_confusion_html
+query I
+SELECT (mp_has(mp_confusion_html(['cat','cat','dog'], ['cat','dog','dog'], 'Classifier'), '"z":[[1,1],[0,1]]') AND mp_has(mp_confusion_html(['cat','cat','dog'], ['cat','dog','dog'], 'Classifier'), '"x":["cat","dog"]'))::INTEGER;
+----
+1
+
+# mp_ternary_html
+query I
+SELECT (mp_has(mp_ternary_html([1,0], [1,1], [2,1], 'Mixtures'), '"a":[0.25,0]') AND mp_has(mp_ternary_html([1,0], [1,1], [2,1], 'Mixtures'), '"c":[0.5,0.5]'))::INTEGER;
+----
+1
+
+# mp_wind_rose_html
+query I
+SELECT (mp_has(mp_wind_rose_html([-5,5,95], [2,3,4], 4, 'Wind'), '"r":[5,4,0,0]') AND mp_has(mp_wind_rose_html([-5,5,95], [2,3,4], 4, 'Wind'), '"theta":[0,90,180,270]'))::INTEGER;
+----
+1
+
+# mp_drawdown_html
+query I
+SELECT (mp_has(mp_drawdown_html([1,2,3,4], [10,12,9,15], 'Drawdown'), '"y":[0,0,-0.25,0]') AND mp_has(mp_drawdown_html([1,2,3,4], [10,12,9,15], 'Drawdown'), '"fill":"tozeroy"'))::INTEGER;
+----
+1
+
+query I
+SELECT (mp_ecdf_html([]::DOUBLE[], 'Empty') IS NULL AND mp_waterfall_html(['A'], [1,2], 'Bad') IS NULL)::INTEGER;
+----
+1
+
+query I
+SELECT (mp_ternary_html([0],[0],[0],'Empty') IS NULL AND mp_wind_rose_html([1],[1],0,'Bad') IS NULL)::INTEGER;
+----
+1
+
+query I
+SELECT (mp_gantt_html(['A'],[DATE '2026-03-04'],[DATE '2026-03-03'],'Bad') IS NULL AND mp_rolling_band_html([1,2],[1,2],0,'Bad') IS NULL)::INTEGER;
+----
+1
+
+query I
+SELECT (mp_pareto_html(['a'],[0],'Zero') IS NULL AND mp_bland_altman_html([1],[2],'Few') IS NULL)::INTEGER;
+----
+1
+
+query I
+SELECT (mp_bullet_html(12,1,10,'Bad') IS NULL AND mp_drawdown_html([1,2],[1,-2],'Bad') IS NULL)::INTEGER;
+----
+1

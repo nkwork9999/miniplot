@@ -14,6 +14,9 @@ extern char **environ;
 #endif
 
 #include "miniplot_extension.hpp"
+#include "analytical_charts_sql.hpp"
+#include "duckdb/parser/statement/create_statement.hpp"
+#include "duckdb/parser/parsed_data/create_macro_info.hpp"
 #include "chart_html.hpp"
 #include "duckdb.hpp"
 #include "duckdb/common/exception.hpp"
@@ -905,6 +908,9 @@ static vector<CreateScalarFunctionInfo> MiniplotFunctions() {
 	const auto text = LogicalType::VARCHAR;
 	const auto labels = LogicalType::LIST(text);
 	const auto numbers = LogicalType::LIST(LogicalType::DOUBLE);
+	add("mp_plot_html", {LogicalType::ANY, LogicalType::ANY, text}, AnalyticalPlotFunction,
+	    {"traces", "layout", "title"}, "Build a chart report from SQL lists and structs or JSON text.",
+	    "mp_plot_html([{'type':'bar','x':['A'],'y':[1]}], '{}', 'Counts')", false);
 	add("miniplot", {text}, MiniplotScalarFun, {"name"}, "Return a Miniplot greeting for name.", "miniplot('Sam')",
 	    false, false);
 	add("miniplot_openssl_version", {text}, MiniplotOpenSSLVersionFunction, {"name"},
@@ -1160,7 +1166,19 @@ static vector<CreateScalarFunctionInfo> MiniplotFunctions() {
 	return functions;
 }
 
+template <class REGISTER>
+static void RegisterFeatureMacros(Connection &connection, REGISTER register_macro) {
+	for (auto &statement : connection.ExtractStatements(MINIPLOT_FEATURE_SQL)) {
+		auto &info = statement->Cast<CreateStatement>().info->Cast<CreateMacroInfo>();
+		info.internal = true;
+		info.temporary = true;
+		register_macro(info);
+	}
+}
+
 void MiniplotExtension::Load(ExtensionLoader &loader) {
+	Connection connection(loader.GetDatabaseInstance());
+	RegisterFeatureMacros(connection, [&](CreateMacroInfo &info) { loader.RegisterFunction(info); });
 	for (auto &info : MiniplotFunctions()) {
 		loader.RegisterFunction(std::move(info));
 	}
@@ -1174,7 +1192,7 @@ std::string MiniplotExtension::Version() const {
 #ifdef EXT_VERSION_MINIPLOT
 	return EXT_VERSION_MINIPLOT;
 #else
-	return "0.0.6";
+	return "0.1.0";
 #endif
 }
 
@@ -1193,6 +1211,9 @@ DUCKDB_EXTENSION_API void miniplot_init(duckdb::DatabaseInstance &db) {
 	for (auto &info : duckdb::MiniplotFunctions()) {
 		catalog.CreateFunction(*con.context, info);
 	}
+	duckdb::RegisterFeatureMacros(con,
+	                              [&](duckdb::CreateMacroInfo &info) { catalog.CreateFunction(*con.context, info); });
+
 	con.Commit();
 }
 

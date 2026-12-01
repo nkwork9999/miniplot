@@ -90,6 +90,75 @@ static string GenerateReport(const string &spec) {
 	       body + "<script src=\"https://cdn.plot.ly/plotly-2.27.0.min.js\"></script><script>" + script +
 	       "</script></body></html>";
 }
+// Plotly accepts nested arrays and objects. Keep null array entries as gaps and
+// omit absent struct fields when DuckDB unifies several trace types in one list.
+static string ChartValueJSON(const Value &value) {
+	if (value.IsNull()) {
+		return "null";
+	}
+	const auto &type = value.type();
+	switch (type.id()) {
+	case LogicalTypeId::STRUCT: {
+		string out = "{";
+		const auto &fields = StructValue::GetChildren(value);
+		for (idx_t i = 0; i < fields.size(); ++i) {
+			if (!fields[i].IsNull()) {
+				if (out.size() > 1) {
+					out += ',';
+				}
+				out += QuoteJSON(static_cast<const string &>(StructType::GetChildName(type, i))) + ":" +
+				       ChartValueJSON(fields[i]);
+			}
+		}
+		return out + "}";
+	}
+	case LogicalTypeId::LIST:
+	case LogicalTypeId::ARRAY: {
+		const auto &items =
+		    type.id() == LogicalTypeId::LIST ? ListValue::GetChildren(value) : ArrayValue::GetChildren(value);
+		string out = "[";
+		for (idx_t i = 0; i < items.size(); ++i) {
+			if (i) {
+				out += ',';
+			}
+			out += ChartValueJSON(items[i]);
+		}
+		return out + "]";
+	}
+	case LogicalTypeId::BOOLEAN:
+		return value.GetValue<bool>() ? "true" : "false";
+	case LogicalTypeId::FLOAT:
+	case LogicalTypeId::DOUBLE:
+		if (!std::isfinite(value.GetValue<double>())) {
+			throw InvalidInputException("Chart numbers must be finite");
+		}
+		break;
+	default:
+		break;
+	}
+	return type.IsNumeric() ? value.ToString() : QuoteJSON(value.ToString());
+}
+
+static string ChartInputJSON(const Value &value) {
+	return value.type().id() == LogicalTypeId::VARCHAR ? value.ToString() : ChartValueJSON(value);
+}
+
+static void AnalyticalPlotFunction(DataChunk &args, ExpressionState &, Vector &result) {
+	result.SetVectorType(VectorType::FLAT_VECTOR);
+	for (idx_t row = 0; row < args.size(); ++row) {
+		if (RowHasNull(args, row)) {
+			result.SetValue(row, Value());
+			continue;
+		}
+		auto data = ChartInputJSON(args.data[0].GetValue(row));
+		auto layout = ChartInputJSON(args.data[1].GetValue(row));
+		ValidatePlotlyJSON(data, "data", true);
+		ValidatePlotlyJSON(layout, "layout", false);
+		auto title = QuoteJSON(args.data[2].GetValue(row).ToString());
+		result.SetValue(row, Value(GenerateReport("{\"title\":" + title + ",\"sections\":[{\"data\":" + data +
+		                                          ",\"layout\":" + layout + "}]}")));
+	}
+}
 template <bool RETURN_HTML>
 static void ReportFunction(DataChunk &args, ExpressionState &state, Vector &result) {
 	result.SetVectorType(VectorType::FLAT_VECTOR);

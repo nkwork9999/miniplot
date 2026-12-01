@@ -636,3 +636,7 @@ Set `MINIPLOT_TEST_EXTENSION` to the absolute path of a trusted local build to t
 - [Community Extensions](https://github.com/duckdb/community-extensions)
 - [Issue Tracker](https://github.com/nkwork9999/miniplot/issues)
 - [DuckDB Documentation](https://duckdb.org/docs/)
+
+## Analytical charts from SQL
+
+The extension includes 20 additional SQL functions. [Function reference and examples](docs/analytical_charts.md)
