@@ -597,6 +597,9 @@ returns exact points when the current bounds fit the point limit and populated g
 `ChartBuilder(connection, datasets).line(LineChartSpec(...))` reads an existing relation and renders a reduced
 line chart. Register a `TimeSeriesDataset` with a naive TIMESTAMP column, a stable unique ordering column and
 allowed numeric series. The caller supplies dataset and measure IDs, time bounds, title and width.
+`builder.bucketed_series("sales", ("revenue",), start, end, size=BucketSize.MONTH, include_empty=True)`
+returns each calendar month that overlaps the selected time range. A month with no observations
+has a mean of `None` and a count of zero. A measured zero keeps its value and contributes to the count.
 `GroupedStatistics.error_bars` returns sample variance and standard-error or normal-approximation intervals,
 with a reason when a group has too few samples. `StateTimeline.reduce` combines equal adjacent observations
 into clipped intervals, ending the state at a missing event or when its maximum validity gap expires.

@@ -168,14 +168,16 @@ class ChartBuilder:
         return self._db.execute(sql + _LINE_SQL, [spec.start, spec.end, spec.width, spec.title]).fetchone()[0]
 
     def bucketed_series(self, dataset_id: str, series: tuple[str, ...], start: datetime,
-                        end: datetime, *, size: BucketSize) -> list[BucketObservation]:
-        """Aggregate requested wide columns in one scan, then emit long rows."""
+                        end: datetime, *, size: BucketSize, include_empty: bool = False) -> list[BucketObservation]:
+        """Aggregate series over [start, end), optionally including empty calendar buckets."""
         if type(dataset_id) is not str or type(series) is not tuple or not 1 <= len(series) <= 128:
             raise TypeError("expected a dataset ID and one to 128 registered series IDs")
         if any(type(name) is not str for name in series) or len(set(series)) != len(series):
             raise ValueError("series IDs must be distinct strings")
         if type(size) is not BucketSize:
             raise TypeError("expected a BucketSize")
+        if type(include_empty) is not bool:
+            raise TypeError("include_empty must be a bool")
         if any(type(value) is not datetime or value.tzinfo is not None for value in (start, end)) or end <= start:
             raise ValueError("expected a nonempty range of naive datetimes")
         relation, time, _, measures = self._datasets[dataset_id]
@@ -186,17 +188,25 @@ class ChartBuilder:
                 f"avg({column}) FILTER (WHERE isfinite({column})) AS mean_{index}",
                 f"count(*) FILTER (WHERE isfinite({column})) AS count_{index}",
             ]
-            grouped.append(f"struct_pack(mean := mean_{index}, n := count_{index})")
+            grouped.append(f"struct_pack(mean := mean_{index}, n := coalesce(count_{index}, 0))")
+        source = "buckets"
+        params = [size.value, start, end]
+        if include_empty:
+            source = f"""
+                range(date_trunc(?, ?::TIMESTAMP), ?::TIMESTAMP, INTERVAL '1 {size.value}') AS calendar(bucket_ts)
+                LEFT JOIN buckets USING (bucket_ts)
+            """
+            params.extend([size.value, start, end])
         rows = self._db.execute(f"""
             WITH buckets AS (
                 SELECT date_trunc(?, {time})::TIMESTAMP AS bucket_ts, {", ".join(aggregates)}
                 FROM main.{relation} WHERE {time} >= ?::TIMESTAMP AND {time} < ?::TIMESTAMP
-                GROUP BY bucket_ts
+                GROUP BY 1
             )
-            SELECT bucket_ts, ordinal, summary.mean, summary.n FROM buckets
+            SELECT bucket_ts, ordinal, summary.mean, summary.n FROM {source}
             CROSS JOIN UNNEST([{", ".join(grouped)}]) WITH ORDINALITY AS t(summary, ordinal)
             ORDER BY bucket_ts, ordinal
-        """, [size.value, start, end]).fetchall()
+        """, params).fetchall()
         return [BucketObservation(bucket, series[ordinal - 1], mean, observations)
                 for bucket, ordinal, mean, observations in rows]
 
