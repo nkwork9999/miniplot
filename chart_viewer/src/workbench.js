@@ -10,6 +10,20 @@ const slice = () => panels.slice(page * pageSize, (page + 1) * pageSize);
 const defaultBounds = [{value: 0, limited: false}, {value: 0, limited: false}];
 const bounds = i => ranges.get(i)?.control.values() ?? defaultBounds;
 
+// Exported DuckSMILES reports supply the same two operations using embedded rows.
+async function fetchJson(path, options) {
+    const response = await fetch(path, options);
+    if (!response.ok) throw new Error(await response.text());
+    return response.json();
+}
+const source = globalThis.miniplotSource ?? {
+    schema: () => fetchJson("/schema"),
+    query: (indexes, filters, fits, signal) => fetchJson("/query", {
+        method: "POST", signal,
+        body: [indexes.join(","), filters.join(" "), fits.join(" ")].join("\n")
+    })
+};
+
 function pager(index, count, prev, next, label) {
     $(prev).disabled = index === 0;
     $(next).disabled = index + 1 >= count;
@@ -84,7 +98,7 @@ function refresh(delay = 0) {
     request?.abort();
     snapshot = null;
     $("charts").setAttribute("aria-busy", "true");
-    $("status").textContent = "Querying DuckDB…";
+    $("status").textContent = "Updating charts…";
     $("panel-count").textContent = panels.length;
     pager(page, Math.ceil(panels.length / pageSize), "prev", "next", "page");
     $("empty").hidden = panels.length > 0;
@@ -103,21 +117,14 @@ function refresh(delay = 0) {
         for (const i of ranges.keys()) {
             const [lo, hi] = bounds(i);
             if (lo.limited || hi.limited)
-                filters.push([i, lo.value, hi.value].join(","));
+                filters.push([i, lo.value, hi.value]);
         }
         const fits = $("fits").checked ?
-            visible.filter(p => p.kind === "scatter").map(p => [p.x, p.y].join(",")) :
+            visible.filter(p => p.kind === "scatter").map(p => [p.x, p.y]) :
             [];
         request = new AbortController();
         try {
-            const res = await fetch("/query", {
-                method: "POST",
-                signal: request.signal,
-                body: [indexes.join(","), filters.join(" "), fits.join(" ")].join("\n")
-            });
-            if (!res.ok)
-                throw new Error(await res.text());
-            const result = await res.json();
+            const result = await source.query(indexes, filters, fits, request.signal);
             if (token !== revision)
                 return;
             for (const r of result.rows) {
@@ -277,10 +284,7 @@ function update() {
 async function start() {
     if (typeof Plotly === "undefined")
         throw new Error("Plotly could not load. Check the network and reload.");
-    const response = await fetch("/schema");
-    if (!response.ok)
-        throw new Error("Could not read the measurement schema.");
-    const schema = await response.json();
+    const schema = await source.schema();
     fields = schema.fields;
     hasSeries = schema.hasSeries;
     fields.forEach((f, i) => {
