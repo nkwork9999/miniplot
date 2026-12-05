@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linked charts · Miniplot</title>
+<link rel="stylesheet" href="/workbench.css">
+<!-- plotly -->
+<script defer src="/ranges.js"></script><script defer src="/charts.js"></script><script defer src="/workbench.js"></script>
+</head><body>
+<header class="mast"><strong>Miniplot</strong><span>Linked charts</span></header>
+<main>
+<header class="top"><div><h1>Measurement explorer</h1><p id="status" role="status">Loading measurements…</p></div>
+<label class="fit"><input id="fits" type="checkbox" checked> Show regression lines</label></header>
+<details id="builder" open><summary>Chart builder</summary>
+<div class="builder">
+<label>Chart type<select id="kind">
+<option value="scatter">Scatter plot</option><option value="line">Line plot</option>
+<option value="histogram">Histogram</option><option value="box">Grouped box plot</option>
+<option value="bar">Group means</option><option value="heatmap">Density heatmap</option>
+</select></label>
+<label id="x-label">X measurement<select id="x-field"></select></label>
+<fieldset><legend id="fields-label">Y measurements</legend><div id="fields"></div><button class="remove" type="button" id="select-all">Select all measurements</button></fieldset>
+<div class="actions"><button id="add" class="primary" type="button">Add charts</button>
+<button id="pairs" type="button" title="Add every pair of checked measurements">Add all pairs</button></div>
+</div></details>
+<div class="workspace">
+<section aria-label="Charts">
+<header class="panel-head"><h2>Charts <span id="panel-count"></span></h2>
+<nav aria-label="Chart pages"><label>Charts per page <select id="page-size"><option>6</option><option>12</option><option>24</option></select></label><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button></nav></header>
+<div id="charts"></div><p id="empty" hidden>Add a chart using the chart builder.</p>
+</section>
+<aside>
+<header class="panel-head"><h2>Ranges</h2><button id="reset">Reset ranges</button></header>
+<div class="filter-add"><label>Measurement<select id="filter-field"></select></label><button id="add-filter">Add range</button></div>
+<div id="filters"></div>
+</aside></div>
+<section class="observations"><header class="panel-head"><h2>Observations <span id="row-count"></span></h2><button id="clear">Clear selection</button></header>
+<div class="table-wrap" tabindex="0" aria-label="Matching observations"><table><thead id="columns"></thead><tbody id="rows"></tbody></table></div>
+<nav aria-label="Observation pages"><button id="row-prev">Previous</button><span id="row-page"></span><button id="row-next">Next</button></nav>
+</section></main></body></html>

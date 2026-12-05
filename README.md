@@ -54,6 +54,40 @@ that hold a write lock. Use `DUCKDB` to select another CLI binary or
 `MINIPLOT_EXTENSION` for an explicit signed extension path. The generated
 chart uses Miniplot's usual Plotly CDN.
 
+## Linked chemistry charts
+
+Open the measurement explorer with the included synthetic calibration data.
+
+```sh
+duckdb chemistry.duckdb < chart_viewer/examples/calibration.sql
+cargo run --manifest-path chart_viewer/Cargo.toml -- --workbench chemistry.duckdb
+```
+
+Choose one X measurement and check several Y measurements to draw a separate scatter
+plot and regression line for each response. **Select all measurements** and **Add
+all pairs** create every distinct pair. In the example, seven measurements give 21
+scatter plots. Choose 6, 12 or 24 charts per page. With 24, all 21 scatter plots fit on one page.
+
+![Two detector channels with separate regression lines, a histogram and box plots for three runs](images/linked-chemistry-charts.png)
+
+Each slider filters all charts. DuckDB fits each line to the finite pairs inside the
+active ranges. Click a point or brush points to highlight the same observations in
+other charts and in the table. The fit stays tied to the slider ranges. Use
+**Clear selection** to return to the matching observations.
+
+The chart builder also includes histograms, box plots by series, mean bars and a
+two-dimensional density heatmap. For spectra or chromatograms, choose **Line
+plot**, put wavelength or time on X and the detector channels on Y. The optional
+`series` column draws separate runs. Try the [chromatogram data](chart_viewer/examples/chromatogram.sql)
+in a second database using the same commands. Open the printed URL with
+`#lines` at the end to start with line charts, or `#pairs` to open all scatter pairs.
+
+Supply your own `miniplot_points` table or view with `id`, `label`, optional
+`series`, and numeric measurements with units in their names. The classic viewer
+also links to the explorer at `/workbench`. Both use the installed Miniplot
+extension and its Plotly library. Read the [detailed design](chart_viewer/DESIGN.md)
+for the data contract, chart behavior, regression rules and size limits.
+
 ## Installation
 
 ```sql

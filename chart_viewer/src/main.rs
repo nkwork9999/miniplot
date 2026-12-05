@@ -1,3 +1,4 @@
+mod workbench;
 use std::env;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
@@ -19,15 +20,17 @@ struct Viewer {
     database: PathBuf,
     index: String,
     host: String,
+    schema: workbench::Schema,
+    workbench_page: String,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut args = env::args_os().skip(1);
-    let database: PathBuf = args
-        .next()
-        .filter(|_| args.next().is_none())
-        .ok_or("Usage: miniplot-viewer <database.duckdb>")?
-        .into();
+    let args: Vec<_> = env::args_os().skip(1).collect();
+    let (database, workbench_home) = match args.as_slice() {
+        [path] => (PathBuf::from(path), false),
+        [flag, path] if flag == "--workbench" => (PathBuf::from(path), true),
+        _ => return Err("Usage: miniplot-viewer [--workbench] <database.duckdb>".into()),
+    };
     let executable = env::var_os("DUCKDB")
         .unwrap_or_else(|| "duckdb".into())
         .into();
@@ -38,8 +41,41 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         database: database.canonicalize()?,
         index: String::new(),
         host,
+        schema: workbench::Schema::default(),
+        workbench_page: String::new(),
     };
-    viewer.index = viewer.make_index()?;
+    let load = extension_sql()?;
+    let classic_home = !workbench_home
+        && viewer
+            .query("SELECT x, y FROM miniplot_points LIMIT 0;")
+            .is_ok();
+    if classic_home {
+        viewer.index = viewer.make_index(&load)?;
+    }
+    match workbench::Schema::discover(&viewer) {
+        Ok(schema) => {
+            viewer.schema = schema;
+            let shell = viewer.query(&format!(
+                "{load} SELECT plotly_new_html('[]','{{}}','{{}}');"
+            ))?;
+            let library = shell
+                .lines()
+                .find(|line| line.trim_start().starts_with("<script src="))
+                .ok_or_else(|| io::Error::other("Missing Plotly library in Miniplot HTML"))?;
+            viewer.workbench_page =
+                include_str!("workbench.html").replace("<!-- plotly -->", library);
+            if classic_home {
+                viewer.index = viewer.index.replace(
+                    "<!-- linked charts -->",
+                    r#"<p><a href="/workbench">Open linked charts</a></p>"#,
+                );
+            } else {
+                viewer.index.clone_from(&viewer.workbench_page);
+            }
+        }
+        Err(error) if classic_home => eprintln!("Linked charts unavailable: {error}"),
+        Err(error) => return Err(error.into()),
+    }
     println!("Open http://{}/", viewer.host);
     io::stdout().flush()?;
     for stream in listener.incoming() {
@@ -77,17 +113,7 @@ impl Viewer {
         String::from_utf8(output.stdout).map_err(io::Error::other)
     }
 
-    fn make_index(&self) -> io::Result<String> {
-        let load = match env::var_os("MINIPLOT_EXTENSION") {
-            Some(path) => {
-                let path = Path::new(&path).canonicalize()?;
-                let path = path
-                    .to_str()
-                    .ok_or_else(|| io::Error::other("Extension path must be UTF-8"))?;
-                format!("LOAD '{}';", path.replace('\'', "''"))
-            }
-            None => "LOAD miniplot;".into(),
-        };
+    fn make_index(&self, load: &str) -> io::Result<String> {
         let plot = self.query(&format!(
             "{load}
              WITH points AS (
@@ -198,7 +224,7 @@ impl Viewer {
             return response(stream, "403 Forbidden", "text/plain", "Origin not allowed");
         }
         match request.as_slice() {
-            [method, path, _] if method == "POST" && path == "/selection" => {
+            [method, path, _] if method == "POST" && (path == "/selection" || path == "/query") => {
                 let Some(length) = length else {
                     return response(
                         stream,
@@ -220,24 +246,56 @@ impl Viewer {
                 let Ok(body) = std::str::from_utf8(&bytes) else {
                     return response(stream, "400 Bad Request", "text/plain", "Invalid selection");
                 };
-                match self.selection(body) {
+                let result = if path == "/query" {
+                    self.schema.query_sql(body).and_then(|sql| self.query(&sql))
+                } else {
+                    self.selection(body)
+                };
+                match result {
                     Ok(json) => response(stream, "200 OK", "application/json", &json),
                     Err(error) if error.kind() == io::ErrorKind::InvalidInput => {
                         response(stream, "400 Bad Request", "text/plain", "Invalid selection")
                     }
                     Err(error) => {
-                        eprintln!("Selection query failed: {error}");
+                        eprintln!("Chart query failed: {error}");
                         response(
                             stream,
                             "500 Internal Server Error",
                             "text/plain",
-                            "Selection query failed",
+                            "Chart query failed",
                         )
                     }
                 }
             }
             [method, path, _] if method == "GET" => match path.as_str() {
                 "/" => response(stream, "200 OK", "text/html", &self.index),
+                "/workbench" if !self.workbench_page.is_empty() => {
+                    response(stream, "200 OK", "text/html", &self.workbench_page)
+                }
+                "/schema" if !self.workbench_page.is_empty() => {
+                    response(stream, "200 OK", "application/json", &self.schema.metadata)
+                }
+                "/workbench.css" => {
+                    response(stream, "200 OK", "text/css", include_str!("workbench.css"))
+                }
+                "/workbench.js" => response(
+                    stream,
+                    "200 OK",
+                    "text/javascript",
+                    include_str!("workbench.js"),
+                ),
+                "/charts.js" => response(
+                    stream,
+                    "200 OK",
+                    "text/javascript",
+                    include_str!("charts.js"),
+                ),
+                "/ranges.js" => response(
+                    stream,
+                    "200 OK",
+                    "text/javascript",
+                    include_str!("ranges.js"),
+                ),
                 "/viewer.css" => response(stream, "200 OK", "text/css", STYLESHEET),
                 "/viewer.js" => response(stream, "200 OK", "text/javascript", SCRIPT),
                 _ => response(stream, "404 Not Found", "text/plain", "Not found"),
@@ -250,6 +308,19 @@ impl Viewer {
             ),
         }
     }
+}
+
+fn extension_sql() -> io::Result<String> {
+    Ok(match env::var_os("MINIPLOT_EXTENSION") {
+        Some(path) => {
+            let path = Path::new(&path).canonicalize()?;
+            let path = path
+                .to_str()
+                .ok_or_else(|| io::Error::other("Extension path must be UTF-8"))?;
+            format!("LOAD '{}';", path.replace('\'', "''"))
+        }
+        None => "LOAD miniplot;".into(),
+    })
 }
 
 fn parse_ranges(input: &str) -> io::Result<[f64; 4]> {
