@@ -16,6 +16,11 @@
 <h2>Quick start</h2><pre><code>INSTALL miniplot FROM community;
 LOAD miniplot;
 SELECT pie_chart_html([&#x27;A&#x27;, &#x27;B&#x27;], [1.0, 2.0], &#x27;Shares&#x27;);</code></pre>
+
+<h2 id="interactive-scatter-viewer">Interactive scatter viewer</h2>
+<p>Drag the X and Y sliders to select a numeric range. Dotted lines mark its bounds, light gray shading shows the excluded ranges, and DuckDB refreshes the results table.</p>
+<img src="images/interactive-scatter-viewer.png" width="2504" height="1334" loading="lazy" alt="Scatter plot with a dotted X boundary, light gray shading outside the range, and two matching rows">
+<p><a href="guide.html#interactive-scatter-viewer">Set up the local Rust viewer</a></p>
 <h2>Feature guides</h2><div class="sections"><a class="section" href="guide.html"><strong>Chart types and axes</strong><span>See examples of standard charts, dates and times, 3D, heatmaps, and WebGL.</span></a><a class="section" href="reports.html"><strong>Reports and exports</strong><span>Build reports from JSON and export HTML, PNG, or PDF.</span></a><a class="section" href="python.html"><strong>Aggregation and preparation</strong><span>Reduce time series, preserve gaps, and compute histograms and other summaries.</span></a><a class="section" href="performance.html"><strong>Performance and test setup</strong><span>Review dataset sizes, serialization, export conditions, and results.</span></a></div>
 <h2>Related tools</h2><div class="siblings"><a href="https://nkwork9999.github.io/duck-orch/">duckOrch</a><a href="https://nkwork9999.github.io/duckSMILES/">duckSMILES</a><a href="https://nkwork9999.github.io/duckgl/">DuckGL</a></div>
 
