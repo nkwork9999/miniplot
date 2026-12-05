@@ -24,6 +24,15 @@ Replace multiple libraries (pandas, matplotlib, seaborn, plotly) with a single t
 - CSV Integration - Seamless data visualization from CSV files
 - Batch Processing - Generate multiple charts and export paths with `COPY TO`
 
+## Interactive scatter viewer
+
+Drag the X and Y range sliders to filter a scatter plot and refresh its result table in DuckDB.
+Dotted lines mark the active bounds, and light gray shading shows the excluded ranges.
+
+![Scatter plot with a dotted X boundary, light gray shading outside the range, and two matching rows](images/interactive-scatter-viewer.png)
+
+The optional Rust viewer runs locally. See the [setup guide](https://github.com/nkwork9999/miniplot/blob/main/README.md#interactive-scatter-viewer).
+
 ## Installation
 
 ```sql
