@@ -24,6 +24,36 @@ Replace multiple libraries (pandas, matplotlib, seaborn, plotly) with a single t
 - CSV Integration - Seamless data visualization from CSV files
 - Batch Processing - Generate multiple charts and export paths with `COPY TO`
 
+## Interactive scatter viewer
+
+The Rust viewer runs Miniplot's `plotly_new_html` against an existing DuckDB
+database and serves the chart on localhost. X and Y range sliders send bounds
+back to the viewer, which runs a DuckDB query and updates the chart and table.
+Plotly's box and lasso tools also work and filter by point ID.
+Dotted lines mark the active bounds, and light gray shading shows the excluded ranges.
+
+![Scatter plot with a dotted X boundary, light gray shading outside the range, and two matching rows](images/interactive-scatter-viewer.png)
+
+Install a Miniplot build that provides `plotly_new_html` for your DuckDB CLI,
+then create a table or view with unique, non-negative BIGINT IDs, a text label,
+and finite numeric `x` and `y` columns:
+
+```sh
+duckdb -c 'INSTALL miniplot FROM community'
+duckdb explore.duckdb -c "CREATE TABLE miniplot_points AS
+    SELECT * FROM (VALUES (1, 'Sample A', 46.07, -0.0014), (2, 'Sample B', 78.11, 1.69))
+    AS points(id, label, x, y)"
+cargo run --manifest-path chart_viewer/Cargo.toml -- explore.duckdb
+```
+
+Open the URL printed by the viewer. For DuckSMILES data, populate the same
+table with molecule names and calculated properties such as molecular weight
+and LogP. The viewer opens the database read-only and starts a fresh DuckDB CLI
+process per selection. Commit the table before launching and close connections
+that hold a write lock. Use `DUCKDB` to select another CLI binary or
+`MINIPLOT_EXTENSION` for an explicit signed extension path. The generated
+chart uses Miniplot's usual Plotly CDN.
+
 ## Installation
 
 ```sql

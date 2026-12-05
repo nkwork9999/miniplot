@@ -1,0 +1,59 @@
+body {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(18rem, 2fr);
+    gap: 1rem;
+    padding: 1rem;
+    color: #17242b;
+    background: #f3f6f7;
+}
+
+body #chart {
+    min-height: 440px;
+    background: white;
+}
+
+.selection {
+    align-self: start;
+    min-width: 0;
+    padding: 1rem;
+    border: 1px solid #cfdbdf;
+    border-radius: 0.5rem;
+    background: white;
+}
+
+.selection header {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    justify-content: space-between;
+}
+
+.selection h1 { margin: 0; font-size: 1.125rem; }
+.selection button { min-height: 44px; padding-inline: 0.75rem; }
+.selection-table { max-height: 26rem; overflow: auto; }
+
+.ranges { display: grid; gap: 0.75rem; margin-top: 0.8rem; }
+.ranges fieldset { min-width: 0; margin: 0; border: 1px solid #cfdbdf; }
+.ranges legend { font-weight: 600; }
+.ranges label { display: grid; grid-template-columns: 1fr auto; }
+.ranges output { font-variant-numeric: tabular-nums; }
+.ranges input { grid-column: 1 / -1; width: 100%; margin: 0; min-height: 28px; accent-color: #176b6a; }
+
+.selection table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.selection th,
+.selection td {
+    padding: 0.55rem;
+    border-bottom: 1px solid #cfdbdf;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 800px) {
+    body { grid-template-columns: minmax(0, 1fr); }
+}

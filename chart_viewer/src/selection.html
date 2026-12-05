@@ -1,0 +1,26 @@
+<section class="selection" aria-labelledby="selection-title">
+    <header>
+        <h1 id="selection-title">Filter points</h1>
+        <button id="clear-selection" type="button" disabled>Reset ranges</button>
+    </header>
+    <div class="ranges">
+        <fieldset data-axis="x">
+            <legend>X range</legend>
+            <label>Minimum <output for="x-min"></output><input id="x-min" type="range" min="0" max="1000" value="0" disabled></label>
+            <label>Maximum <output for="x-max"></output><input id="x-max" type="range" min="0" max="1000" value="1000" disabled></label>
+        </fieldset>
+        <fieldset data-axis="y">
+            <legend>Y range</legend>
+            <label>Minimum <output for="y-min"></output><input id="y-min" type="range" min="0" max="1000" value="0" disabled></label>
+            <label>Maximum <output for="y-max"></output><input id="y-max" type="range" min="0" max="1000" value="1000" disabled></label>
+        </fieldset>
+    </div>
+    <p id="selection-status" role="status">Loading points…</p>
+    <div class="selection-table" tabindex="0" aria-label="Selected points table">
+        <table>
+            <thead><tr><th scope="col">Label</th><th scope="col">X</th><th scope="col">Y</th></tr></thead>
+            <tbody id="selection-rows"></tbody>
+        </table>
+    </div>
+</section>
+<script src="/viewer.js"></script>
